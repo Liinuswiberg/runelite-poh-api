@@ -26,7 +26,8 @@ public interface PohApiConfig extends Config
 	@ConfigItem(
 		keyName = "showGuides",
 		name = "Show arrows, outlines and paths",
-		description = "Lets other plugins point at something in your house, such as the portal you need.",
+		description = "Lets other plugins point at something in your house, or in one you visit, such as the portal you "
+			+ "need.",
 		position = 1
 	)
 	default boolean showGuides()

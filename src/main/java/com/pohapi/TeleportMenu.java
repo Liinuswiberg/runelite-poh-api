@@ -1,5 +1,7 @@
 package com.pohapi;
 
+import java.util.HashSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
@@ -65,6 +67,30 @@ enum TeleportMenu
 			}
 		}
 		return null;
+	}
+
+	/** Returns the text of every row without its key, or nothing if the menu is closed. */
+	Set<String> rowTexts(Client client)
+	{
+		Set<String> texts = new HashSet<>();
+		for (int[] list : lists)
+		{
+			Widget rows = client.getWidget(list[0]);
+			Widget[] children = rows == null ? null : rows.getDynamicChildren();
+			if (children == null)
+			{
+				continue;
+			}
+			for (Widget child : children)
+			{
+				String text = child == null ? null : withoutKey(child.getText());
+				if (text != null)
+				{
+					texts.add(text);
+				}
+			}
+		}
+		return texts;
 	}
 
 	/** The game writes codes as "A I Q". */

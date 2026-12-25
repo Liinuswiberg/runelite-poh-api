@@ -7,7 +7,8 @@ There is nothing to set up: install it and visit your own house once.
 - Remembers the result for each account.
 - Shows a chat reminder at login until you have visited your house. You can turn this off in the settings.
 - Only saves your own house, never one you visit.
-- Can outline, point at or show a path to something in your house when another plugin asks, and show which teleport to choose there. You can turn this off in the settings.
+- While you are in someone else's house, other plugins can also learn what is built there and point at it. It is forgotten when you leave.
+- Can outline, point at or show a path to something in your house, or in one you visit, when another plugin asks, and show which teleport to choose there. You can turn this off in the settings.
 - Sends nothing over the network.
 
 **Plugin authors:** see [API.md](API.md).

@@ -48,7 +48,7 @@ final class HouseMessages
 			if (("get-" + category.getKey()).equals(request.getName()))
 			{
 				name = category.getKey();
-				putCategory(data, house, category);
+				putCategory(data, house.getCategories(), category);
 			}
 		}
 		if (name == null)
@@ -71,6 +71,35 @@ final class HouseMessages
 		data.put("changedCategories", copy(changedCategories));
 		putAll(data, house);
 		return message("poh-data-updated", data);
+	}
+
+	/**
+	 * Unlike the player's own house, another one is nested, so it cannot be taken for it.
+	 * The categories are null if the player is not in another house, and the town if it is not known.
+	 */
+	static PluginMessage currentHouse(String name, String state, Map<String, Map<String, Object>> categories,
+		String town, Object requestId)
+	{
+		Map<String, Object> data = new HashMap<>();
+		data.put("state", state);
+		if (categories != null)
+		{
+			Map<String, Object> house = new HashMap<>();
+			for (HouseCategory category : HouseCategory.values())
+			{
+				putCategory(house, categories, category);
+			}
+			if (town != null)
+			{
+				house.put("houseLocation", town);
+			}
+			data.put("visitedHouse", Collections.unmodifiableMap(house));
+		}
+		if (requestId != null)
+		{
+			data.put("requestId", requestId);
+		}
+		return message(name, data);
 	}
 
 	/** The tiles, and what they are measured from, are null if there is no distance. */
@@ -121,7 +150,7 @@ final class HouseMessages
 		putLocation(data, house);
 		for (HouseCategory category : HouseCategory.values())
 		{
-			putCategory(data, house, category);
+			putCategory(data, house.getCategories(), category);
 		}
 	}
 
@@ -133,9 +162,10 @@ final class HouseMessages
 		}
 	}
 
-	private static void putCategory(Map<String, Object> data, HouseData house, HouseCategory category)
+	private static void putCategory(Map<String, Object> data, Map<String, Map<String, Object>> categories,
+		HouseCategory category)
 	{
-		Map<String, Object> values = house.getCategories().get(category.getKey());
+		Map<String, Object> values = categories.get(category.getKey());
 		if (values == null)
 		{
 			return;

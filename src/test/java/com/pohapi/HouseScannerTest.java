@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -28,6 +29,15 @@ public class HouseScannerTest
 		{
 			scanner.objectAdded(id, tick);
 		}
+		scanner.sceneLoaded(false);
+	}
+
+	/** Another plugin applies its settings, for which the same scene is loaded again. */
+	private void reload(int tick)
+	{
+		scanner.sceneLoading(tick);
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
+		scanner.sceneLoaded(true);
 	}
 
 	private Object scan(int tick, String category, String key)
@@ -55,6 +65,86 @@ public class HouseScannerTest
 	{
 		load(10, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
 		assertNull(scanner.poll(20));
+	}
+
+	@Test
+	public void scansHouseWithoutKeyChangeAsVisited()
+	{
+		load(10, false, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		assertNull(scanner.pollVisited(11));
+		assertEquals(Collections.singletonList("FALADOR"), scanner.pollVisited(12).get("teleports").get("portals"));
+		assertNull(scanner.pollVisited(13));
+
+		scanner.objectAdded(ObjectID.POH_FAIRY_RING, 20);
+		assertEquals(true, scanner.pollVisited(22).get("teleports").get("fairyRing"));
+		assertFalse(scanner.isSettled());
+	}
+
+	@Test
+	public void ownHouseIsNeverVisited()
+	{
+		load(10, true, ObjectID.POH_PORTAL_TEAK_LUMBRIDGE);
+		assertNull(scanner.pollVisited(12));
+		assertNotNull(scanner.poll(12));
+	}
+
+	@Test
+	public void cannotTellWhoseHouseItIsBeforeASceneHasLoaded()
+	{
+		scanner.reset();
+		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 10);
+		assertNull(scanner.poll(20));
+		assertNull(scanner.pollVisited(20));
+		assertFalse(scanner.isInOtherHouse());
+		assertFalse(scanner.isOtherHouseSettled());
+		assertTrue(scanner.isInUnprovenHouse());
+
+		load(30, false);
+		assertTrue(scanner.isInOtherHouse());
+		assertTrue(scanner.isInUnprovenHouse());
+		load(40, true);
+		assertFalse(scanner.isInUnprovenHouse());
+	}
+
+	@Test
+	public void cannotTellWhoseHouseItIsAfterReloadingThePlayersOwn()
+	{
+		load(10, true);
+		scanner.poll(12);
+		for (int tick : new int[]{20, 30})
+		{
+			reload(tick);
+			assertFalse(scanner.isOwnerKnown());
+			assertNull(scanner.poll(tick + 5));
+			assertNull(scanner.pollVisited(tick + 5));
+			assertFalse(scanner.isSettled());
+			assertFalse(scanner.isInOtherHouse());
+			assertTrue(scanner.isInUnprovenHouse());
+		}
+
+		scanner.houseKeyChanged(40);
+		reload(40);
+		assertTrue(scanner.isOwnerKnown());
+		assertNotNull(scanner.poll(42));
+	}
+
+	@Test
+	public void visitedHouseIsStillVisitedAfterReloadingIt()
+	{
+		load(10, false);
+		reload(20);
+		assertTrue(scanner.isOwnerKnown());
+		assertNotNull(scanner.pollVisited(22));
+		assertNull(scanner.poll(22));
+	}
+
+	@Test
+	public void sceneWithoutExitPortalIsNotAVisitedHouse()
+	{
+		scanner.sceneLoading(10);
+		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
+		scanner.sceneLoaded(false);
+		assertNull(scanner.pollVisited(20));
 	}
 
 	@Test
@@ -132,6 +222,7 @@ public class HouseScannerTest
 		scanner.houseKeyChanged(10);
 		scanner.sceneLoading(10);
 		scanner.objectAdded(ObjectID.POH_PORTAL_TEAK_WEISS, 10);
+		scanner.sceneLoaded(false);
 		assertNull(scanner.poll(20));
 	}
 
@@ -234,11 +325,13 @@ public class HouseScannerTest
 		HouseScanner scanner = new HouseScanner();
 		scanner.sceneLoading(1);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 1);
+		scanner.sceneLoaded(false);
 		assertTrue(scanner.isInOtherHouse());
 
 		scanner.houseKeyChanged(5);
 		scanner.sceneLoading(5);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL_WILDERNESS, 5);
+		scanner.sceneLoaded(false);
 		assertNotNull(scanner.poll(9));
 	}
 }

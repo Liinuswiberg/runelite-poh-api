@@ -16,7 +16,11 @@ import net.runelite.api.gameval.ObjectID;
  * <p>
  * The game sends a new POH_HOUSE_KEY in the same tick as, and just before, the player's own house loads.
  * It does not for someone else's house, where the old key simply lingers. So only a key that changed
- * as the scene loaded proves ownership; its value means nothing.
+ * as the scene loaded proves ownership; its value means nothing. A house without that proof is treated as visited.
+ * <p>
+ * There are two cases in which it cannot tell. When the plugin is turned on, the client only replays the objects that
+ * are there. And other plugins reload the scene to apply their settings, without a new key. After the player's own
+ * house that proves nothing, and it is not assumed to be the same house, as what is found there would be saved.
  */
 @Singleton
 class HouseScanner
@@ -33,7 +37,13 @@ class HouseScanner
 	private int keyChangedTick = NEVER;
 	private int lastChangeTick;
 	private boolean ownHouse;
+	/** False if it cannot tell whose house this is. See the class comment. */
+	@Getter
+	private boolean ownerKnown;
 	private boolean pending;
+	/** True from sceneLoading until sceneLoaded. */
+	@Getter
+	private boolean loading;
 
 	/** The combat dummy that is an NPC now, or null. It stays built when the player walks away and the NPC despawns. */
 	@Getter
@@ -45,7 +55,9 @@ class HouseScanner
 		attachedDummy = null;
 		keyChangedTick = NEVER;
 		ownHouse = false;
+		ownerKnown = false;
 		pending = false;
+		loading = false;
 	}
 
 	void houseKeyChanged(int tick)
@@ -53,14 +65,29 @@ class HouseScanner
 		keyChangedTick = tick;
 	}
 
+	/** The scene is being replaced. Until sceneLoaded, the next one may be the same instance again. */
 	void sceneLoading(int tick)
 	{
 		objects.clear();
 		attachedDummy = null;
-		ownHouse = keyChangedTick == tick;
+		boolean proven = keyChangedTick == tick;
+		ownerKnown = proven || ownerKnown && !ownHouse;
+		ownHouse = proven;
 		keyChangedTick = NEVER;
-		pending = ownHouse;
-		lastChangeTick = tick;
+		loading = true;
+		changed(tick);
+	}
+
+	/** @param sameInstance the new scene is the instance that was there before, so the player may not have gone anywhere */
+	void sceneLoaded(boolean sameInstance)
+	{
+		loading = false;
+		if (!ownerKnown && !sameInstance)
+		{
+			ownerKnown = true;
+			// Its objects were added while it still could not tell
+			pending = true;
+		}
 	}
 
 	/** Attaching replaces the object, just after the NPC spawns. */
@@ -92,7 +119,7 @@ class HouseScanner
 
 	private void changed(int tick)
 	{
-		pending = ownHouse;
+		pending = ownerKnown;
 		lastChangeTick = tick;
 	}
 
@@ -110,13 +137,36 @@ class HouseScanner
 
 	boolean isInOtherHouse()
 	{
+		return ownerKnown && isInUnprovenHouse();
+	}
+
+	/** True in any house that is not known to be the player's own, also if it cannot tell. */
+	boolean isInUnprovenHouse()
+	{
 		return !ownHouse && has(EXIT_PORTALS);
+	}
+
+	/** True once the objects of another house have stopped changing. */
+	boolean isOtherHouseSettled()
+	{
+		return isInOtherHouse() && !pending;
 	}
 
 	/**
 	 * Returns what is built by category key, once after the player's own house has loaded or changed, otherwise null.
 	 */
 	Map<String, Map<String, Object>> poll(int tick)
+	{
+		return ownHouse ? scan(tick) : null;
+	}
+
+	/** The same for a house that is not known to be the player's own. Nothing from it may be saved. */
+	Map<String, Map<String, Object>> pollVisited(int tick)
+	{
+		return ownHouse ? null : scan(tick);
+	}
+
+	private Map<String, Map<String, Object>> scan(int tick)
 	{
 		if (!pending || tick - lastChangeTick < SETTLE_TICKS || !has(EXIT_PORTALS))
 		{

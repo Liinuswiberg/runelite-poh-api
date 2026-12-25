@@ -3,6 +3,8 @@ package com.pohapi;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.IntFunction;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 import net.runelite.api.Client;
@@ -14,6 +16,9 @@ import net.runelite.api.gameval.VarbitID;
  */
 final class PortalNexus
 {
+	/** Where the destinations are in the teleports data. */
+	static final String DESTINATIONS_KEY = "portalNexusDestinations";
+
 	/** Game table of nexus destinations: slot value to a struct with the name. */
 	private static final int DESTINATIONS_ENUM = 1377;
 	private static final int NAME_PARAM = 660;
@@ -102,6 +107,17 @@ final class PortalNexus
 	{
 		int struct = client.getEnum(DESTINATIONS_ENUM).getIntValue(value);
 		return client.getStructComposition(struct).getStringValue(NAME_PARAM);
+	}
+
+	/** Returns the destinations listed in the rows of an open nexus menu, in the same order as {@link #destinations}. */
+	static List<String> listed(Set<String> rows, IntFunction<String> menuText)
+	{
+		return Arrays.stream(HousePortal.values())
+			.filter(portal -> rows.contains(menuText.apply(portal.getNexusValue()))
+				|| portal.hasAlternative()
+				&& rows.contains(menuText.apply(portal.getNexusValue() + HousePortal.ALTERNATIVE_OFFSET)))
+			.map(Enum::name)
+			.collect(Collectors.toList());
 	}
 
 	static List<String> destinations(IntUnaryOperator varbits)

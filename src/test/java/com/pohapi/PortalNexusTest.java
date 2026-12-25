@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.IntFunction;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import static org.junit.Assert.assertEquals;
@@ -24,6 +26,18 @@ public class PortalNexusTest
 		assertEquals(Arrays.asList("YANILLE", "FENKENSTRAINS_CASTLE", "BOAT"),
 			PortalNexus.destinations(id -> varbits.getOrDefault(id, 0)));
 		assertEquals(Collections.emptyList(), PortalNexus.destinations(id -> 0));
+	}
+
+	@Test
+	public void readsDestinationsFromMenuRows()
+	{
+		Map<Integer, String> names = Map.of(1, "Varrock", 1 + 150, "Grand Exchange", 6, "Watchtower",
+			6 + 150, "Yanille", 29, "Barrows");
+		IntFunction<String> menuText = value -> names.getOrDefault(value, "Other " + value);
+		// The second destination of a teleport counts as the first, and rows that are not destinations are skipped
+		assertEquals(Arrays.asList("VARROCK", "YANILLE", "BARROWS"),
+			PortalNexus.listed(Set.of("Barrows", "Grand Exchange", "Watchtower", "Yanille", "Close"), menuText));
+		assertEquals(Collections.emptyList(), PortalNexus.listed(Collections.emptySet(), menuText));
 	}
 
 	@Test
@@ -51,14 +65,17 @@ public class PortalNexusTest
 
 		scanner.houseKeyChanged(1);
 		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 1);
 		assertFalse(scanner.isInOtherHouse());
 
 		scanner.sceneLoading(9);
+		scanner.sceneLoaded(false);
 		scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, 9);
 		assertTrue(scanner.isInOtherHouse());
 
 		scanner.sceneLoading(20);
+		scanner.sceneLoaded(false);
 		assertFalse(scanner.isInOtherHouse());
 	}
 }

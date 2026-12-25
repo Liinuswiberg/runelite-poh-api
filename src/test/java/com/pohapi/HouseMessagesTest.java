@@ -21,6 +21,7 @@ public class HouseMessagesTest
 		HouseScanner scanner = new HouseScanner();
 		scanner.houseKeyChanged(1);
 		scanner.sceneLoading(1);
+		scanner.sceneLoaded(false);
 		for (int id : new int[]{ObjectID.POH_EXIT_PORTAL, ObjectID.POH_PORTAL_TEAK_LUMBRIDGE,
 			ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_JEWELLERY_BOX_3, ObjectID.POH_AMULET_DIGSITE,
 			ObjectID.POH_SPIRIT_TREE, ObjectID.POH_POOL_REGENERATION, ObjectID.POH_ALTAR_OCCULT,

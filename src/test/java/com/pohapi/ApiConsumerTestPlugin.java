@@ -1,8 +1,11 @@
 package com.pohapi;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -32,11 +35,13 @@ public class ApiConsumerTestPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(ApiConsumerTestPlugin.class);
 	private static final String[] REQUESTS = {
-		"get-house-location", "get-teleports", "get-utilities", "get-skilling", "get-storage", "get-all"
+		"get-house-location", "get-teleports", "get-utilities", "get-skilling", "get-storage", "get-all",
+		"get-current-house"
 	};
 
 	private static final Map<String, String> GUIDES = Map.of(
 		"pohmark", "mark", "pohoutline", "outline", "pohpath", "path", "pohpathonly", "path-only");
+	private static final int CHAT_LIMIT = 200;
 
 	@Inject
 	private Client client;
@@ -75,6 +80,7 @@ public class ApiConsumerTestPlugin extends Plugin
 	 * In-game commands: ::pohreset forgets the saved house, to test the first visit again.
 	 * ::pohmark, ::pohoutline, ::pohpath and ::pohpathonly take NAME [DESTINATION] [seconds]. ::pohclear ends them.
 	 * ::pohdistance NAME [DESTINATION] writes the number of tiles to walk in the chat.
+	 * Add "visited" to any of these five to ask about someone else's house that the player is in.
 	 * ::pohge paths to a teleport to the Grand Exchange.
 	 */
 	@Subscribe
@@ -94,9 +100,9 @@ public class ApiConsumerTestPlugin extends Plugin
 			Map<String, Object> data = new HashMap<>();
 			data.put("requestId", "consumer-distance");
 			data.put("target", event.getArguments()[0].toUpperCase());
-			if (event.getArguments().length > 1)
+			for (int i = 1; i < event.getArguments().length; i++)
 			{
-				data.put("destination", event.getArguments()[1].toUpperCase());
+				putOption(data, event.getArguments()[i]);
 			}
 			eventBus.post(new PluginMessage("poh-api", "get-distance", data));
 		}
@@ -118,10 +124,22 @@ public class ApiConsumerTestPlugin extends Plugin
 				}
 				else
 				{
-					data.put("destination", arguments[i].toUpperCase());
+					putOption(data, arguments[i]);
 				}
 			}
 			eventBus.post(new PluginMessage("poh-api", GUIDES.get(event.getCommand().toLowerCase()), data));
+		}
+	}
+
+	private static void putOption(Map<String, Object> data, String argument)
+	{
+		if ("visited".equalsIgnoreCase(argument))
+		{
+			data.put("visited", true);
+		}
+		else
+		{
+			data.put("destination", argument.toUpperCase());
 		}
 	}
 
@@ -180,6 +198,10 @@ public class ApiConsumerTestPlugin extends Plugin
 			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "",
 				data.get("target") + ": " + data.get("status") + ", tiles: " + data.get("tiles") + ", from: " + data.get("from"), null);
 		}
+		for (String line : houseLines(message))
+		{
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", line, null);
+		}
 		if (message.getData().get("teleports") instanceof Map)
 		{
 			teleports = (Map<?, ?>) message.getData().get("teleports");
@@ -188,6 +210,54 @@ public class ApiConsumerTestPlugin extends Plugin
 		{
 			request();
 		}
+	}
+
+	/**
+	 * What the chat says when the house state changes. The reply to a request says nothing, as it is asked for often
+	 * and would repeat the line. A long line is split as a precaution, in case the chat cuts it.
+	 */
+	static List<String> houseLines(PluginMessage message)
+	{
+		if (!"current-house-updated".equals(message.getName()))
+		{
+			return Collections.emptyList();
+		}
+		Map<String, Object> data = message.getData();
+		String line = "POH house: " + data.get("state");
+		if (data.get("visitedHouse") instanceof Map)
+		{
+			Map<?, ?> house = (Map<?, ?>) data.get("visitedHouse");
+			Map<?, ?> built = (Map<?, ?>) house.get("teleports");
+			Object town = house.get("houseLocation");
+			List<?> portals = (List<?>) built.get("portals");
+			Object box = built.get("jewelleryBox");
+			line += ", town " + (town == null ? "unknown" : town)
+				+ "; portals " + (portals.isEmpty() ? "none"
+					: portals.stream().map(String::valueOf).collect(Collectors.joining(", ")))
+				+ "; " + nexus(built)
+				+ "; box " + ("NONE".equals(box) ? "none" : box);
+		}
+		List<String> lines = new ArrayList<>();
+		while (line.length() > CHAT_LIMIT)
+		{
+			int cut = line.lastIndexOf(' ', CHAT_LIMIT);
+			lines.add(line.substring(0, cut));
+			line = line.substring(cut + 1);
+		}
+		lines.add(line);
+		return lines;
+	}
+
+	private static String nexus(Map<?, ?> teleports)
+	{
+		// Without a nexus the list of destinations is empty, so this comes first
+		if ("NONE".equals(teleports.get("portalNexus")))
+		{
+			return "no nexus";
+		}
+		Object destinations = teleports.get("portalNexusDestinations");
+		return destinations instanceof List
+			? "nexus " + ((List<?>) destinations).size() + " destinations" : "nexus not opened";
 	}
 
 	private void request()

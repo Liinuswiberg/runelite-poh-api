@@ -1,6 +1,7 @@
 # POH API
 
-Lets any RuneLite plugin read what is built in the player's own house, using `PluginMessage`.
+Lets any RuneLite plugin read what is built in the player's own house, and in a [house they visit](#visited-houses),
+using `PluginMessage`.
 You do not need a dependency on this plugin.
 
 - **Namespace:** `poh-api`
@@ -17,6 +18,7 @@ You do not need a dependency on this plugin.
 | `get-skilling` | `skilling` | `available`, `skilling` |
 | `get-storage` | `storage` | `available`, `storage` |
 | `get-all` | `all-data` | `available`, and every data field that is known |
+| `get-current-house` | `current-house` | `state`, `visitedHouse`. See [Visited houses](#visited-houses) |
 
 - `available` is `false` when nothing has been detected for this account yet. The data field is then missing.
 - With `get-all`, check each field separately: the house location is often known before the first house visit.
@@ -32,9 +34,57 @@ You do not need a dependency on this plugin.
 
 Data is kept per account, so send a new request after the player switches account.
 
+## Visited houses
+
+While the player is in someone else's house, what is built there is available as well. It is never part of the messages
+above, which are always about the player's own house, and it is never saved.
+
+Send `get-current-house`, with an optional `requestId`. The reply is `current-house`. `current-house-updated` is sent
+with the same data, without a `requestId`, whenever it changes: when a house has loaded, when the player leaves it, when
+more is known about a visited house or it changes, and when POH API is turned off.
+
+| Key | Type | Value |
+|---|---|---|
+| `state` | `String` | `NONE`, `OWN`, `OTHER` or `UNKNOWN`, see below |
+| `visitedHouse` | `Map` | Only with `OTHER`: what is built there |
+
+| `state` | Meaning |
+|---|---|
+| `NONE` | The player is not in a house, or it is still loading |
+| `OWN` | The player is in their own house, and its data has been saved |
+| `OTHER` | The player is in someone else's house, and it has been scanned |
+| `UNKNOWN` | POH API cannot tell where the player is, see below |
+
+`visitedHouse` has `teleports`, `utilities`, `skilling` and `storage`, in the format of [Data](#data), and:
+
+| Key | Type | Value |
+|---|---|---|
+| `houseLocation` | `String` | The town of that house, which is where its exit portal leads. Missing if not known |
+| `teleports.portalNexusDestinationsKnown` | `Boolean` | False until the player has opened the nexus menu there. True if there is no nexus |
+
+- `teleports.portalNexusDestinations` is only there once known, and is then what the menu lists.
+- The game does not tell where a visited house is. `houseLocation` is the town of the house portal the player was near
+  (within 10 tiles) when the house loaded. It is missing if there was none, and can be wrong if they used another way in
+  beside a portal, such as a group ironman teleport.
+- Everything is forgotten when the player leaves.
+- A house counts as the player's own only if the game says so while it loads. Otherwise it is `OTHER`, or `UNKNOWN` as
+  below. So if that sign is ever missed, `OTHER` can be the player's own house.
+- It is `UNKNOWN` when POH API was just turned on, or when the scene was reloaded around the player in their own house.
+  Some plugins do that when their settings change. It lasts until the player goes somewhere or logs in. Until then,
+  arrows, outlines, paths and distances work as if the player is not in a house. `UNKNOWN` is also sent when POH API is
+  turned off.
+- After such a reload in a visited house, it is `NONE` and then `OTHER` again. Its town and nexus destinations are
+  forgotten.
+- [Arrows, outlines, paths](#arrows-outlines-and-paths) and [distances](#distance) are about the player's own house,
+  unless the request has `visited`.
+
+```java
+eventBus.post(new PluginMessage("poh-api", "get-current-house", Map.of("requestId", "my-plugin")));
+```
+
 ## Arrows, outlines and paths
 
-Ask POH API to show the player where something is in their own house:
+Ask POH API to show the player where something is in their own house, or in one they visit:
 
 | Send | Flashing arrow above the target | Outline around the target | Tiles to walk to the target |
 |---|---|---|---|
@@ -53,16 +103,21 @@ The other four take:
 - `destination` (optional): the teleport to use there. See [Teleport destinations](#teleport-destinations).
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
 - `requestId` (optional): echoed back in every status.
+- `visited` (optional): `true` to ask about someone else's house instead of the player's own.
 
 You can ask before the player is home: it is then shown when they arrive, if that is within 5 minutes.
-It also disappears when the player leaves the house or logs out. Only one thing is shown at a time, so a new request
-replaces the previous one, even from another plugin.
+It also disappears when the player leaves the house or logs out, or when the scene is reloaded. Only one thing is shown
+at a time, so a new request replaces the previous one, even from another plugin.
+
+With `visited`, the request is only about a [visited house](#visited-houses): it waits until the player is in one, and
+is never shown in their own. Nexus labels leave out the key.
 
 The reply is `guide-status`, with `target`, `destination` if you sent one, and `status`. It is sent again when the status changes:
 
 | Status | Meaning |
 |---|---|
-| `waiting` | The player is not in their own house yet |
+| `waiting` | The player is not in their own house yet, or with `visited`, not in someone else's |
+| `unknown` | Only with `visited`: it may be in the nexus, whose menu has not been opened. It is shown once opened, if there |
 | `shown` | Everything requested is visible |
 | `no-path` | There is no way to walk there, for example because the target is on another floor. Any arrow and outline are still shown |
 | `not-built` | The house does not have it. The request has ended |
@@ -86,6 +141,9 @@ distance to each, and send `path` for the one you choose. It shows nothing on sc
 At home, it is measured from where the player is. Otherwise it is measured from the exit portal, where players arrive
 when they teleport home, as it was at their last visit.
 
+With `visited: true` it is about someone else's house instead, and only measured from the player while they are in it,
+as nothing is saved for it.
+
 The reply is `distance`, with `target`, `destination` if you sent one, and `status`:
 
 | Status | Meaning |
@@ -93,7 +151,7 @@ The reply is `distance`, with `target`, `destination` if you sent one, and `stat
 | `found` | `tiles` is the number of tiles to walk, or 0 if it is right there. `from` is `player` or `portal` |
 | `no-path` | There is no way to walk there, for example because it is on another floor |
 | `not-built` | The house does not have it |
-| `unknown` | The player has not visited their house yet since distances were added |
+| `unknown` | The player has not visited their house yet since distances were added. With `visited`: they are not in such a house, it is still loading, or it may be in a nexus whose menu has not been opened |
 | `unknown-target`, `unknown-destination` | As above |
 
 `tiles` and `from` are only there with `found`. If there are several of the same object, it is the distance to the nearest one.
