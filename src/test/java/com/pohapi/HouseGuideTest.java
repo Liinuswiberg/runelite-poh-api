@@ -117,6 +117,32 @@ public class HouseGuideTest
 		return distance.get("status");
 	}
 
+	/** Asks for the Grand Exchange of a jewellery box, without a key if it is null, and returns the text shown. */
+	private String labelWithKey(Object givenKey)
+	{
+		Map<String, Object> data = new HashMap<>();
+		data.put("target", "JEWELLERY_BOX");
+		data.put("destination", "GRAND_EXCHANGE");
+		if (givenKey != null)
+		{
+			data.put("key", givenKey);
+		}
+		guide.handle(new PluginMessage("poh-api", "outline", data));
+		return guide.getLabel();
+	}
+
+	@Test
+	public void aGivenKeyIsShownInsteadOfTheKnownOne()
+	{
+		enter(OWN, ObjectID.POH_JEWELLERY_BOX_3);
+		settle();
+
+		assertEquals("L: Grand Exchange", labelWithKey(null));
+		assertEquals("Shift+C: Grand Exchange", labelWithKey("Shift+C"));
+		assertEquals("Grand Exchange", labelWithKey(""));
+		assertEquals("L: Grand Exchange", labelWithKey(5));
+	}
+
 	@Test
 	public void visitedRequestWaitsForAVisitedHouse()
 	{
@@ -200,7 +226,7 @@ public class HouseGuideTest
 	}
 
 	@Test
-	public void requestsActAsIfNotInAHouseAfterReloadingThePlayersOwn()
+	public void requestsGoOnAfterReloadingThePlayersOwn()
 	{
 		enter(OWN, ObjectID.POH_PORTAL_TEAK_WEISS);
 		settle();
@@ -213,12 +239,13 @@ public class HouseGuideTest
 		add(ObjectID.POH_EXIT_PORTAL, FakeClient.ARRIVAL);
 		add(ObjectID.POH_PORTAL_TEAK_WEISS, FakeClient.ARRIVAL + 5);
 		settle();
-		assertEquals(Arrays.asList("shown", "cleared"), statuses);
+		assertEquals(Collections.singletonList("shown"), statuses);
+		assertEquals(ObjectID.POH_PORTAL_TEAK_WEISS, guide.getArrowObject().getId());
 
 		ask("mark", "WEISS", false);
 		ask("mark", "WEISS", true);
 		settle();
-		assertEquals(Arrays.asList("shown", "cleared", "waiting", "cleared", "waiting"), statuses);
+		assertEquals(Arrays.asList("shown", "cleared", "shown", "cleared", "waiting"), statuses);
 		assertEquals("unknown", distanceInVisited("WEISS"));
 	}
 

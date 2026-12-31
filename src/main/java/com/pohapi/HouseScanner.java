@@ -21,6 +21,7 @@ import net.runelite.api.gameval.ObjectID;
  * There are two cases in which it cannot tell. When the plugin is turned on, the client only replays the objects that
  * are there. And other plugins reload the scene to apply their settings, without a new key. After the player's own
  * house that proves nothing, and it is not assumed to be the same house, as what is found there would be saved.
+ * If that was the same instance, what is found there is still not saved, but it can be pointed at.
  */
 @Singleton
 class HouseScanner
@@ -42,6 +43,11 @@ class HouseScanner
 	/** False if it cannot tell whose house this is. See the class comment. */
 	@Getter
 	private boolean ownerKnown;
+	/** The player's own house was loaded again as the same instance. It is not scanned, but it can be pointed at. */
+	@Getter
+	private boolean ownHouseReloaded;
+	/** Whether the scene that was replaced last was the player's own house, proven or reloaded. */
+	private boolean wasOwnHouse;
 	private boolean pending;
 	/** True from sceneLoading until sceneLoaded. */
 	@Getter
@@ -58,6 +64,8 @@ class HouseScanner
 		keyChangedTick = NEVER;
 		ownHouse = false;
 		ownerKnown = false;
+		ownHouseReloaded = false;
+		wasOwnHouse = false;
 		pending = false;
 		loading = false;
 	}
@@ -87,6 +95,8 @@ class HouseScanner
 		objects.clear();
 		attachedDummy = null;
 		boolean proven = keyChangedTick == tick;
+		wasOwnHouse = ownHouse || ownHouseReloaded;
+		ownHouseReloaded = false;
 		ownerKnown = proven || ownerKnown && !ownHouse;
 		ownHouse = proven;
 		keyChangedTick = NEVER;
@@ -98,6 +108,7 @@ class HouseScanner
 	void sceneLoaded(boolean sameInstance)
 	{
 		loading = false;
+		ownHouseReloaded = sameInstance && wasOwnHouse && !ownHouse;
 		if (!ownerKnown && !sameInstance)
 		{
 			ownerKnown = true;

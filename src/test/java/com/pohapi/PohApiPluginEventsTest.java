@@ -185,6 +185,12 @@ public class PohApiPluginEventsTest
 		eventBus.post(new PluginMessage("poh-api", name, Map.of("target", target, "visited", true)));
 	}
 
+	/** As ask, about the player's own house. */
+	private void askAtHome(String name, String target)
+	{
+		eventBus.post(new PluginMessage("poh-api", name, Map.of("target", target)));
+	}
+
 	private List<PluginMessage> sent(String name)
 	{
 		return sent.stream().filter(message -> name.equals(message.getName())).collect(Collectors.toList());
@@ -381,6 +387,58 @@ public class PohApiPluginEventsTest
 		enterOwn(HOUSE);
 		settle();
 		assertEquals(Arrays.asList("NONE", "OWN", "NONE", "UNKNOWN", "NONE", "OWN"), states());
+	}
+
+	@Test
+	public void aGuideGoesOnWhenThePlayersOwnHouseIsReloaded()
+	{
+		turnOn();
+		enterOwn(HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		askAtHome("outline", "WEISS");
+		int saves = store.saves;
+
+		reload(ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		tick(5);
+		reload(ObjectID.POH_PORTAL_TEAK_WEISS, ObjectID.POH_PORTAL_TEAK_FALADOR);
+		tick(5);
+		assertEquals(Collections.singletonList("shown"), guideStatuses());
+
+		// Not there when the house was last scanned
+		askAtHome("outline", "FALADOR");
+		assertEquals(Arrays.asList("shown", "cleared", "shown"), guideStatuses());
+		askAtHome("get-distance", "WEISS");
+		assertEquals("found", sent("distance").get(0).getData().get("status"));
+		assertEquals("player", sent("distance").get(0).getData().get("from"));
+		assertEquals(saves, store.saves);
+		assertEquals("UNKNOWN", currentState());
+
+		load(TOWN, false);
+		tick(1);
+		assertEquals(Arrays.asList("shown", "cleared", "shown", "cleared"), guideStatuses());
+
+		// Someone else's house, on the instance base that the player's own had
+		enterOther(HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+		askAtHome("outline", "WEISS");
+		assertEquals(Arrays.asList("shown", "cleared", "shown", "cleared", "waiting"), guideStatuses());
+	}
+
+	@Test
+	public void aRequestMadeWhileTheHouseReloadsIsShownOnceItHasLoaded()
+	{
+		turnOn();
+		enterOwn(HOUSE, ObjectID.POH_PORTAL_TEAK_WEISS);
+		settle();
+
+		loadScene(() ->
+		{
+			askAtHome("outline", "WEISS");
+			spawnHouse(ObjectID.POH_PORTAL_TEAK_WEISS);
+		});
+		assertEquals(Collections.singletonList("waiting"), guideStatuses());
+		tick(1);
+		assertEquals(Arrays.asList("waiting", "shown"), guideStatuses());
 	}
 
 	@Test

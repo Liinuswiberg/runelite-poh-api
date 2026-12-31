@@ -104,6 +104,8 @@ class HouseGuide
 		private final Object id;
 		/** About another house than the player's own. */
 		private final boolean visited;
+		/** The key to show for the destination, empty for none, or null for the one that is known. */
+		private final String key;
 	}
 
 	/** The nearest object, and the tiles to walk there or null. */
@@ -162,7 +164,8 @@ class HouseGuide
 			return;
 		}
 		stop("cleared");
-		request = new Request(target, type, showTicks(message.getData().get("timeoutSeconds")), id, visited);
+		request = new Request(target, type, showTicks(message.getData().get("timeoutSeconds")), id, visited,
+			text(message.getData().get("key")));
 		requestedTick = client.getTickCount();
 		shownTick = NEVER;
 		lastStatus = null;
@@ -483,7 +486,7 @@ class HouseGuide
 	/** True if the player is in the house the request is about. */
 	private boolean isThere(boolean visited)
 	{
-		return visited ? scanner.isInOtherHouse() : scanner.isOwnHouse();
+		return visited ? scanner.isInOtherHouse() : scanner.isOwnHouse() || scanner.isOwnHouseReloaded();
 	}
 
 	private boolean isRuledOut()
@@ -559,7 +562,7 @@ class HouseGuide
 		arrowObject = request.type.isArrow() ? nearest : null;
 		outlineObject = request.type.isOutline() ? nearest : null;
 		labelObject = nearest;
-		label = request.target.label(client, nearest.getId(), !request.visited);
+		label = request.target.label(client, nearest.getId(), !request.visited, request.key);
 		outlineNpc = outlineObject == null ? null : dummyAt(area(nearest));
 		path = tiles == null ? Collections.emptyList() : tiles.stream()
 			.map(tile -> LocalPoint.fromScene(tile.x, tile.y, worldView))

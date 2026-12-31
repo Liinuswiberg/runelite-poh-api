@@ -114,8 +114,9 @@ final class GuideTarget
 	 *
 	 * @param ownHouse false leaves out nexus keys, because the slots they are worked out from are those of the player's
 	 * own nexus
+	 * @param givenKey the key to show instead, empty for none, or null for the one known here
 	 */
-	String label(Client client, int objectId, boolean ownHouse)
+	String label(Client client, int objectId, boolean ownHouse, String givenKey)
 	{
 		boolean nexus = portal != null && HouseTargets.isNexus(objectId);
 		if (destination == null && !nexus)
@@ -128,6 +129,11 @@ final class GuideTarget
 		}
 		String shownKey = !nexus ? key : !ownHouse ? null
 			: PortalNexus.key(client::getVarbitValue, client::getVarpValue, portal.nexusValue(destination));
+		// Only what has a menu key takes another one
+		if (givenKey != null && (nexus || key != null))
+		{
+			shownKey = givenKey.isEmpty() ? null : givenKey;
+		}
 		String option = option(objectId);
 		return (option == null ? "" : option + " > ") + (shownKey == null ? "" : shownKey + ": ") + menuText(client);
 	}

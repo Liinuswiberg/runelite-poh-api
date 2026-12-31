@@ -94,8 +94,8 @@ public class GuideTargetTest
 		assertFalse(exchange.isObject(ObjectID.POH_JEWELLERY_BOX_2));
 		assertFalse(exchange.isObject(ObjectID.POH_PORTAL_TEAK_VARROCK));
 		assertTrue(GuideTarget.of("JEWELLERY_BOX", null).isObject(ObjectID.POH_JEWELLERY_BOX_1));
-		assertEquals("L: Grand Exchange", exchange.label(null, ObjectID.POH_JEWELLERY_BOX_3, true));
-		assertNull(GuideTarget.of("WEISS", null).label(null, ObjectID.POH_PORTAL_TEAK_WEISS, true));
+		assertEquals("L: Grand Exchange", exchange.label(null, ObjectID.POH_JEWELLERY_BOX_3, true, null));
+		assertNull(GuideTarget.of("WEISS", null).label(null, ObjectID.POH_PORTAL_TEAK_WEISS, true, null));
 
 		HouseData house = new HouseData();
 		house.getCategories().put("teleports", new HashMap<>(Map.of("jewelleryBox", "FANCY_JEWELLERY_BOX")));
@@ -109,10 +109,33 @@ public class GuideTargetTest
 		FakeClient game = new FakeClient();
 		game.varbits.put(VarbitID.POH_NEXUS_TELE_1, 29);
 		GuideTarget barrows = GuideTarget.of("BARROWS", null);
-		assertEquals("1: Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, true));
-		assertEquals("Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, false));
+		assertEquals("1: Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, true, null));
+		assertEquals("Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, false, null));
 		assertEquals("L: Grand Exchange",
-			GuideTarget.of("JEWELLERY_BOX", "GRAND_EXCHANGE").label(null, ObjectID.POH_JEWELLERY_BOX_3, false));
+			GuideTarget.of("JEWELLERY_BOX", "GRAND_EXCHANGE").label(null, ObjectID.POH_JEWELLERY_BOX_3, false, null));
+	}
+
+	@Test
+	public void onlyATextWithAMenuKeyTakesAGivenKey()
+	{
+		FakeClient game = new FakeClient();
+		game.varbits.put(VarbitID.POH_NEXUS_TELE_1, 29);
+		assertEquals("Tree > Q: Grand Exchange",
+			GuideTarget.of("SPIRIT_TREE", "GRAND_EXCHANGE").label(null, ObjectID.POH_SPIRIT_RING, true, "Q"));
+		GuideTarget fossilIsland = GuideTarget.of("DIGSITE_PENDANT", "FOSSIL_ISLAND");
+		assertEquals("Teleport menu > Q: Fossil Island",
+			fossilIsland.label(null, ObjectID.POH_AMULET_DIGSITE, true, "Q"));
+		assertEquals("Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIG_FOSSIL, true, "Q"));
+		assertEquals("CKS", GuideTarget.of("FAIRY_RING", "CKS").label(null, ObjectID.POH_FAIRY_RING, true, "Q"));
+		assertEquals("Edgeville",
+			GuideTarget.of("AMULET_OF_GLORY", "EDGEVILLE").label(null, ObjectID.POH_TROPHY_AMULETOFGLORY_4, true, "Q"));
+
+		GuideTarget barrows = GuideTarget.of("BARROWS", "BARROWS");
+		assertEquals("Barrows", barrows.label(game.client, ObjectID.POH_PORTAL_TEAK_BARROWS, true, "Q"));
+		assertEquals("Q: Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, true, "Q"));
+		assertEquals("Q: Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, false, "Q"));
+		assertEquals("Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, true, ""));
+		assertEquals("Barrows", barrows.label(game.client, ObjectID.POH_NEXUS_PORTAL_2, false, ""));
 	}
 
 	@Test
@@ -123,30 +146,32 @@ public class GuideTargetTest
 		assertTrue(tree.isObject(ObjectID.POH_SPIRIT_RING));
 		assertTrue(ring.isObject(ObjectID.POH_SPIRIT_RING));
 		assertFalse(ring.isObject(ObjectID.POH_SPIRIT_TREE));
-		assertEquals("Tree > 4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_RING, true));
-		assertEquals("Ring-configure > CKS", ring.label(null, ObjectID.POH_SPIRIT_RING, true));
-		assertEquals("4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_TREE, true));
-		assertEquals("CKS", ring.label(null, ObjectID.POH_FAIRY_RING, true));
-		assertNull(GuideTarget.of("FAIRY_RING", null).label(null, ObjectID.POH_SPIRIT_RING, true));
+		assertEquals("Tree > 4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_RING, true, null));
+		assertEquals("Ring-configure > CKS", ring.label(null, ObjectID.POH_SPIRIT_RING, true, null));
+		assertEquals("4: Grand Exchange", tree.label(null, ObjectID.POH_SPIRIT_TREE, true, null));
+		assertEquals("CKS", ring.label(null, ObjectID.POH_FAIRY_RING, true, null));
+		assertNull(GuideTarget.of("FAIRY_RING", null).label(null, ObjectID.POH_SPIRIT_RING, true, null));
 	}
 
 	@Test
 	public void mountedItemsShowHowToTeleport()
 	{
 		GuideTarget fossilIsland = GuideTarget.of("DIGSITE_PENDANT", "FOSSIL_ISLAND");
-		assertEquals("Teleport menu > 2: Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIGSITE, true));
-		assertEquals("Teleport menu > 2: Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIG_DIGSITE, true));
-		assertEquals("Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIG_FOSSIL, true));
+		assertEquals("Teleport menu > 2: Fossil Island",
+			fossilIsland.label(null, ObjectID.POH_AMULET_DIGSITE, true, null));
+		assertEquals("Teleport menu > 2: Fossil Island",
+			fossilIsland.label(null, ObjectID.POH_AMULET_DIG_DIGSITE, true, null));
+		assertEquals("Fossil Island", fossilIsland.label(null, ObjectID.POH_AMULET_DIG_FOSSIL, true, null));
 		assertEquals("Teleport menu > 5: Xeric's Honour",
-			GuideTarget.of("XERICS_TALISMAN", "XERICS_HONOUR").label(null, ObjectID.POH_AMULET_XERIC, true));
+			GuideTarget.of("XERICS_TALISMAN", "XERICS_HONOUR").label(null, ObjectID.POH_AMULET_XERIC, true, null));
 
 		GuideTarget glory = GuideTarget.of("AMULET_OF_GLORY", "EDGEVILLE");
-		assertEquals("Edgeville", glory.label(null, ObjectID.POH_TROPHY_AMULETOFGLORY_4, true));
+		assertEquals("Edgeville", glory.label(null, ObjectID.POH_TROPHY_AMULETOFGLORY_4, true, null));
 		assertNull(glory.getMenu());
 		assertNull(GuideTarget.of("AMULET_OF_GLORY", "GRAND_EXCHANGE"));
 		assertNull(GuideTarget.of("DIGSITE_PENDANT", "EDGEVILLE"));
 		assertNull(GuideTarget.of("MYTHICAL_CAPE", "EDGEVILLE"));
-		assertNull(GuideTarget.of("DIGSITE_PENDANT", null).label(null, ObjectID.POH_AMULET_DIGSITE, true));
+		assertNull(GuideTarget.of("DIGSITE_PENDANT", null).label(null, ObjectID.POH_AMULET_DIGSITE, true, null));
 	}
 
 	@Test

@@ -131,6 +131,57 @@ public class HouseScannerTest
 	}
 
 	@Test
+	public void theReloadedHouseIsKnownWithoutBeingProven()
+	{
+		load(10, true);
+		scanner.poll(12);
+		assertFalse(scanner.isOwnHouseReloaded());
+		for (int tick : new int[]{20, 30})
+		{
+			scanner.sceneLoading(tick);
+			assertFalse(scanner.isOwnHouseReloaded());
+			scanner.objectAdded(ObjectID.POH_EXIT_PORTAL, tick);
+			scanner.sceneLoaded(true);
+			assertTrue(scanner.isOwnHouseReloaded());
+			assertFalse(scanner.isOwnHouse());
+			assertFalse(scanner.isSettled());
+			assertFalse(scanner.isInOtherHouse());
+			assertNull(scanner.poll(tick + 5));
+			assertNull(scanner.pollVisited(tick + 5));
+		}
+
+		scanner.houseKeyChanged(++key, 40);
+		reload(40);
+		assertTrue(scanner.isOwnHouse());
+		assertFalse(scanner.isOwnHouseReloaded());
+	}
+
+	@Test
+	public void nothingElseIsTheReloadedHouse()
+	{
+		load(10, false);
+		reload(20);
+		assertFalse(scanner.isOwnHouseReloaded());
+
+		load(30, true);
+		load(40, false);
+		reload(50);
+		assertFalse(scanner.isOwnHouseReloaded());
+
+		load(60, true);
+		scanner.reset();
+		reload(70);
+		assertFalse(scanner.isOwnHouseReloaded());
+
+		load(80, true);
+		reload(90);
+		scanner.reset();
+		assertFalse(scanner.isOwnHouseReloaded());
+		reload(100);
+		assertFalse(scanner.isOwnHouseReloaded());
+	}
+
+	@Test
 	public void visitedHouseIsStillVisitedAfterReloadingIt()
 	{
 		load(10, false);

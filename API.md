@@ -79,9 +79,10 @@ more is known about a visited house or it changes, and when POH API is turned of
 - A house counts as the player's own only if the game says so while it loads. Otherwise it is `OTHER`, or `UNKNOWN` as
   below. So if that sign is ever missed, `OTHER` can be the player's own house.
 - It is `UNKNOWN` when POH API was just turned on, or when the scene was reloaded around the player in their own house.
-  Some plugins do that when their settings change. It lasts until the player goes somewhere or logs in. Until then,
-  arrows, outlines, paths and distances work as if the player is not in a house. `UNKNOWN` is also sent when POH API is
-  turned off.
+  Some plugins do that when their settings change. It lasts until the player goes somewhere or logs in. After such a
+  reload of their own house, arrows, outlines, paths and distances still work there. Someone else's house that loads
+  straight after theirs on the same instance, without a new house key, looks like such a reload. When POH API was just
+  turned on they work as if the player is not in a house. `UNKNOWN` is also sent when POH API is turned off.
 - After such a reload in a visited house, it is `NONE` and then `OTHER` again. Its town and nexus destinations are
   forgotten.
 - [Arrows, outlines, paths](#arrows-outlines-and-paths) and [distances](#distance) are about the player's own house,
@@ -112,14 +113,16 @@ The other four take:
 - `destination` (optional): the teleport to use there. See [Teleport destinations](#teleport-destinations).
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
 - `requestId` (optional): echoed back in every status.
+- `key` (optional): the key to show in the text above the target instead of the one POH API works out, for players who
+  changed it. Send `""` to show none. Targets without a menu key ignore it.
 - `visited` (optional): `true` to ask about someone else's house instead of the player's own.
 
 You can ask before the player is home: it is then shown when they arrive, if that is within 5 minutes.
-It also disappears when the player leaves the house or logs out, or when the scene is reloaded. Only one thing is shown
-at a time, so a new request replaces the previous one, even from another plugin.
+It also disappears when the player leaves the house or logs out, or when someone else's house is reloaded around them.
+Only one thing is shown at a time, so a new request replaces the previous one, even from another plugin.
 
 With `visited`, the request is only about a [visited house](#visited-houses): it waits until the player is in one, and
-is never shown in their own. Nexus labels leave out the key.
+is never shown in their own. Nexus labels leave out the key, unless you send one.
 
 The reply is `guide-status`, with `target`, `destination` if you sent one, and `status`. It is sent again when the status changes:
 
