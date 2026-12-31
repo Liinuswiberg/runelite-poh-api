@@ -114,7 +114,8 @@ The other four take:
 - `timeoutSeconds` (optional): how long to show it, up to 3600. The default is 120.
 - `requestId` (optional): echoed back in every status.
 - `key` (optional): the key to show in the text above the target instead of the one POH API works out, for players who
-  changed it. Send `""` to show none. Targets without a menu key ignore it.
+  changed it. Send `""` to show none. It must be a string: anything else, such as a number or a `char`, is
+  ignored. Targets without a menu key ignore it.
 - `visited` (optional): `true` to ask about someone else's house instead of the player's own.
 
 You can ask before the player is home: it is then shown when they arrive, if that is within 5 minutes.
